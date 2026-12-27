@@ -73,6 +73,20 @@ if [ -d "$SRC/.config" ]; then
   done < <(find "$SRC/.config" -mindepth 1 -maxdepth 1 -print0)
 fi
 
+# A sleeping Mac drops off Tailscale and Rex. Plugged-in settings only, so laptops still sleep on battery.
+if [ "$HEADLESS" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
+  ac_sleep="$(pmset -g custom | awk '/^AC Power/{ac=1;next} /^[^ ]/{ac=0} ac && $1=="sleep"{print $2}')"
+  if [ "$ac_sleep" = 0 ]; then
+    log "ok    stays awake while plugged in"
+  elif [ -t 0 ]; then
+    log "keeping this Mac awake while plugged in (needs your password)…"
+    sudo pmset -c sleep 0
+    sudo pmset -c autorestart 1 || log "autorestart not supported here, skipped"
+  else
+    log "sleep unchanged: run this in a terminal: sudo pmset -c sleep 0 autorestart 1"
+  fi
+fi
+
 if [ "$HEADLESS" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
   PACK="$HOME/.local/share/nvim/site/pack/headless/start"
   mkdir -p "$PACK"

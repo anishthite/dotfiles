@@ -60,6 +60,7 @@ That's it. Open a new shell.
 ## Headless Mac
 
 Shell, git, nvim and CLI tools only, from `headless/`. No GUI apps, tmux or themes.
+It also stops the Mac sleeping while plugged in and restarts it after a power cut (asks for your password).
 
 ```bash
 git clone https://github.com/anishthite/dotfiles.git ~/workspace/dotfiles
