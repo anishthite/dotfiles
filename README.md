@@ -57,6 +57,15 @@ cd ~/workspace/dotfiles
 
 That's it. Open a new shell.
 
+## Headless Mac
+
+Shell, git, nvim and CLI tools only, from `headless/`. No GUI apps, tmux or themes.
+
+```bash
+git clone https://github.com/anishthite/dotfiles.git ~/workspace/dotfiles
+~/workspace/dotfiles/install.sh --headless --brew
+```
+
 ## Other useful commands
 
 ```bash

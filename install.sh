@@ -4,6 +4,7 @@
 #   ./install.sh           # symlink everything (backs up existing files to ~/.dotfiles-backup-<ts>)
 #   ./install.sh --dry-run # show what would happen
 #   ./install.sh --brew    # also run `brew bundle` after linking
+#   ./install.sh --headless [--brew]  # shell, git and nvim only, from headless/
 set -euo pipefail
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,18 +14,21 @@ BACKUP="$HOME/.dotfiles-backup-$(date +%Y%m%d-%H%M%S)"
 
 DRY_RUN=0
 DO_BREW=0
+HEADLESS=0
+BREWFILE="$DOTFILES_DIR/Brewfile"
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
     --brew)    DO_BREW=1 ;;
-    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+    --headless) HEADLESS=1; SRC="$DOTFILES_DIR/headless/home"; BREWFILE="$DOTFILES_DIR/headless/Brewfile" ;;
+    -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
   esac
 done
 
 log() { printf '\033[1;34m[dotfiles]\033[0m %s\n' "$*"; }
 
 # Ensure submodules are initialized — Vundle and alacritty themes live there.
-if [ -f "$DOTFILES_DIR/.gitmodules" ] && [ "$DRY_RUN" -eq 0 ]; then
+if [ -f "$DOTFILES_DIR/.gitmodules" ] && [ "$DRY_RUN" -eq 0 ] && [ "$HEADLESS" -eq 0 ]; then
   if command -v git >/dev/null 2>&1; then
     (cd "$DOTFILES_DIR" && git submodule update --init --recursive --quiet) && log "submodules ready"
   fi
@@ -69,13 +73,33 @@ if [ -d "$SRC/.config" ]; then
   done < <(find "$SRC/.config" -mindepth 1 -maxdepth 1 -print0)
 fi
 
+if [ "$HEADLESS" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
+  PACK="$HOME/.local/share/nvim/site/pack/headless/start"
+  mkdir -p "$PACK"
+  nvim_plugin() { # repo, extra clone args
+    local dir="$PACK/$(basename "$1")"
+    [ -d "$dir" ] || git clone --quiet --depth 1 "${@:2}" "https://github.com/$1" "$dir"
+  }
+  nvim_plugin preservim/nerdtree
+  nvim_plugin chriskempson/base16-vim
+  nvim_plugin neoclide/coc.nvim --branch release
+  log "nvim plugins ready"
+fi
+
 if [ "$DO_BREW" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then
+  [ -x /opt/homebrew/bin/brew ] && eval "$(/opt/homebrew/bin/brew shellenv)"
   if ! command -v brew >/dev/null 2>&1; then
     log "installing Homebrew…"
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    eval "$(/opt/homebrew/bin/brew shellenv)" # not on PATH yet on a new Mac
   fi
   log "running brew bundle…"
-  brew bundle --file="$DOTFILES_DIR/Brewfile"
+  brew bundle --file="$BREWFILE"
+  if [ "$HEADLESS" -eq 1 ]; then
+    log "installing Node 22…"
+    mkdir -p "$HOME/.nvm"
+    NVM_DIR="$HOME/.nvm" bash -c '. /opt/homebrew/opt/nvm/nvm.sh --no-use && nvm install 22 && nvm alias default 22'
+  fi
 fi
 
 log "done. backups (if any) in $BACKUP"
